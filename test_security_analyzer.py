@@ -1,196 +1,112 @@
 
+import unittest
+
 from security_analyzer import (
     assess_authentication,
     assess_encryption,
     determine_overall_risk,
-    analyze_wifi_security,
 )
 
 
-def run_test(name, result, expected_risk, expected_status="verified"):
-    actual_risk = result["risk"]
-    actual_status = result["status"]
+class TestAuthentication(unittest.TestCase):
 
-    passed = (
-        actual_risk == expected_risk
-        and actual_status == expected_status
-    )
+    def test_wpa2_personal(self):
+        result = assess_authentication("WPA2-Personal")
+        self.assertEqual(result["risk"], "Low")
+        self.assertEqual(result["status"], "verified")
 
-    status = "PASS" if passed else "FAIL"
+    def test_wpa3_personal(self):
+        result = assess_authentication("WPA3-Personal")
+        self.assertEqual(result["risk"], "Low")
+        self.assertEqual(result["status"], "verified")
 
-    print(f"{status}: {name}")
-    print(f"  Expected: {expected_status} / {expected_risk}")
-    print(f"  Actual:   {actual_status} / {actual_risk}")
-    print()
+    def test_legacy_wpa(self):
+        result = assess_authentication("WPA-Personal")
+        self.assertEqual(result["risk"], "High")
+        self.assertEqual(result["status"], "verified")
 
-    return passed
+    def test_wep(self):
+        result = assess_authentication("WEP")
+        self.assertEqual(result["risk"], "Critical")
+        self.assertEqual(result["status"], "verified")
+
+    def test_open_authentication(self):
+        result = assess_authentication("Open")
+        self.assertEqual(result["risk"], "High")
+        self.assertEqual(result["status"], "verified")
+
+    def test_unknown_authentication(self):
+        result = assess_authentication("Unknown")
+        self.assertEqual(result["risk"], "Unknown")
+        self.assertEqual(result["status"], "unknown")
+
+    def test_mixed_wpa_wpa2(self):
+        result = assess_authentication("WPA/WPA2-Personal")
+        self.assertEqual(result["risk"], "High")
+        self.assertEqual(result["status"], "verified")
+
+    def test_mixed_wpa2_wpa3(self):
+        result = assess_authentication("WPA2/WPA3-Personal")
+        self.assertEqual(result["risk"], "Low")
+        self.assertEqual(result["status"], "verified")
 
 
-def main():
-    print("=" * 60)
-    print("WIFI SECURITY ANALYZER - MODULE 03 TESTS")
-    print("=" * 60)
+class TestEncryption(unittest.TestCase):
 
-    results = []
+    def test_ccmp(self):
+        result = assess_encryption("CCMP")
+        self.assertEqual(result["risk"], "Low")
+        self.assertEqual(result["status"], "verified")
 
-    # Authentication tests
-    results.append(run_test(
-        "WPA2-Personal authentication",
-        assess_authentication("WPA2-Personal"),
-        "Low",
-    ))
+    def test_gcmp(self):
+        result = assess_encryption("GCMP")
+        self.assertEqual(result["risk"], "Low")
+        self.assertEqual(result["status"], "verified")
 
-    results.append(run_test(
-        "WPA3-Personal authentication",
-        assess_authentication("WPA3-Personal"),
-        "Low",
-    ))
+    def test_tkip(self):
+        result = assess_encryption("TKIP")
+        self.assertEqual(result["risk"], "High")
+        self.assertEqual(result["status"], "verified")
 
-    results.append(run_test(
-        "Legacy WPA authentication",
-        assess_authentication("WPA-Personal"),
-        "High",
-    ))
+    def test_wep_encryption(self):
+        result = assess_encryption("WEP")
+        self.assertEqual(result["risk"], "Critical")
+        self.assertEqual(result["status"], "verified")
 
-    results.append(run_test(
-        "WEP authentication",
-        assess_authentication("WEP"),
-        "Critical",
-    ))
+    def test_no_encryption(self):
+        result = assess_encryption("None")
+        self.assertEqual(result["risk"], "High")
+        self.assertEqual(result["status"], "verified")
 
-    results.append(run_test(
-        "Open authentication",
-        assess_authentication("Open"),
-        "High",
-    ))
+    def test_unknown_encryption(self):
+        result = assess_encryption("Unknown")
+        self.assertEqual(result["risk"], "Unknown")
+        self.assertEqual(result["status"], "unknown")
 
-    results.append(run_test(
-        "Unknown authentication",
-        assess_authentication("Unknown"),
-        "Unknown",
-        "unknown",
-    ))
 
-        # Mixed authentication tests
-    results.append(run_test(
-        "Mixed WPA/WPA2 authentication",
-        assess_authentication("WPA/WPA2-Personal"),
-        "High",
-    ))
+class TestOverallRisk(unittest.TestCase):
 
-    results.append(run_test(
-        "Mixed WPA2/WPA3 authentication",
-        assess_authentication("WPA2/WPA3-Personal"),
-        "Low",
-    ))
+    def test_low_overall_risk(self):
+        findings = [
+            assess_authentication("WPA2-Personal"),
+            assess_encryption("CCMP"),
+        ]
+        self.assertEqual(determine_overall_risk(findings), "Low")
 
-    # Encryption tests
-    results.append(run_test(
-        "CCMP encryption",
-        assess_encryption("CCMP"),
-        "Low",
-    ))
+    def test_critical_overall_risk(self):
+        findings = [
+            assess_authentication("WEP"),
+            assess_encryption("CCMP"),
+        ]
+        self.assertEqual(determine_overall_risk(findings), "Critical")
 
-    results.append(run_test(
-        "GCMP encryption",
-        assess_encryption("GCMP"),
-        "Low",
-    ))
-
-    results.append(run_test(
-        "TKIP encryption",
-        assess_encryption("TKIP"),
-        "High",
-    ))
-
-    results.append(run_test(
-        "WEP encryption",
-        assess_encryption("WEP"),
-        "Critical",
-    ))
-
-    results.append(run_test(
-        "No encryption",
-        assess_encryption("None"),
-        "High",
-    ))
-
-    results.append(run_test(
-        "Unknown encryption",
-        assess_encryption("Unknown"),
-        "Unknown",
-        "unknown",
-    ))
-
-    # Overall risk tests
-    print("=" * 60)
-    print("OVERALL RISK TESTS")
-    print("=" * 60)
-
-    test_findings = [
-        assess_authentication("WPA2-Personal"),
-        assess_encryption("CCMP"),
-    ]
-
-    overall = determine_overall_risk(test_findings)
-    passed = overall == "Low"
-
-    print(f"{'PASS' if passed else 'FAIL'}: Low overall risk")
-    print(f"  Actual: {overall}\n")
-    results.append(passed)
-
-    test_findings = [
-        assess_authentication("WEP"),
-        assess_encryption("CCMP"),
-    ]
-
-    overall = determine_overall_risk(test_findings)
-    passed = overall == "Critical"
-
-    print(f"{'PASS' if passed else 'FAIL'}: Critical overall risk")
-    print(f"  Actual: {overall}\n")
-    results.append(passed)
-
-    test_findings = [
-        assess_authentication("Unknown"),
-        assess_encryption("Unknown"),
-    ]
-
-    overall = determine_overall_risk(test_findings)
-    passed = overall == "Unknown"
-
-    print(f"{'PASS' if passed else 'FAIL'}: Unknown overall risk")
-    print(f"  Actual: {overall}\n")
-    results.append(passed)
-
-    # Disconnected Wi-Fi test
-    print("=" * 60)
-    print("CONNECTION STATUS TEST")
-    print("=" * 60)
-
-    report = analyze_wifi_security()
-
-    print("Actual connection status:", report["status"])
-    print("Actual overall risk:", report["overall_risk"])
-
-    print(
-        "\nNote: This test uses the real connection state. "
-        "It does not simulate a disconnected network."
-    )
-
-    # Final summary
-    passed_count = sum(results)
-    total_count = len(results)
-
-    print("=" * 60)
-    print(f"TEST SUMMARY: {passed_count}/{total_count} PASSED")
-    print("=" * 60)
-
-    if passed_count == total_count:
-        print("All tests passed successfully.")
-    else:
-        print("Some tests failed. Review the results above.")
+    def test_unknown_overall_risk(self):
+        findings = [
+            assess_authentication("Unknown"),
+            assess_encryption("Unknown"),
+        ]
+        self.assertEqual(determine_overall_risk(findings), "Unknown")
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main(verbosity=2)
